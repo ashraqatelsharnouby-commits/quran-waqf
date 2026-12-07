@@ -1,0 +1,33 @@
+name: publish-app
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download and unpack app
+        run: |
+          curl -sSL -o /tmp/app.zip "https://github.com/ashraqatelsharnouby-commits/quran-waqf/releases/download/v1/quran-waqf-publish.zip"
+          mkdir -p /tmp/app
+          unzip -q /tmp/app.zip -d /tmp/app
+      - name: Copy app to repository root
+        run: |
+          cp -a /tmp/app/pub/. .
+      - name: Commit and push
+        run: |
+          git config user.name "quran-waqf"
+          git config user.email "noreply@github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Add app files from archive"
+            git push
+          fi
