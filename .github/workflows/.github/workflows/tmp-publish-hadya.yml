@@ -1,0 +1,21 @@
+name: tmp-publish-hadya
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch and unpack
+        run: |
+          curl -sSL -o /tmp/app.zip "https://github.com/ashraqatelsharnouby-commits/quran-waqf/releases/download/tmp-hadya-1/app.zip"
+          unzip -o /tmp/app.zip -d .
+      - name: commit and push
+        run: |
+          git config user.name "hadya-publish-bot"
+          git config user.email "hadya-publish-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish hadya build: page-by-page reading, custom tasbih target, hadya wording, sw static-page fix (hadya-v1.4)" || echo "nothing to commit"
+          git push
