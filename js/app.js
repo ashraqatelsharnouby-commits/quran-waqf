@@ -166,6 +166,19 @@
       .then(function (t) { W.tafsir = t; return t; });
   };
 
+  /* ---------------- mushaf lines (15 per page) ---------------- */
+  W.mushaf = null;
+  W.loadMushaf = function () {
+    if (W.mushaf) return Promise.resolve(W.mushaf);
+    if (window.__MUSHAF__) { W.mushaf = window.__MUSHAF__; return Promise.resolve(W.mushaf); }
+    return fetch("data/mushaf.json", { cache: "force-cache" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("mushaf-data " + r.status);
+        return r.json();
+      })
+      .then(function (d) { W.mushaf = d; return d; });
+  };
+
   /* ---------------- pages (604) ---------------- */
   W.pages = null;
   W._pageIdx = null;
@@ -192,6 +205,23 @@
     var off = 0;
     for (var i = 0; i < s - 1; i++) off += W.data.surahs[i].count;
     return off + a - 1;
+  };
+
+  /* words of an ayah, ready for the mushaf lines:
+     standalone pause marks dropped, basmala taken off the first ayah */
+  var MARK_RE = /^[\u0610-\u061A\u06D6-\u06ED\u0640\u08D3-\u08FF]+$/;
+  var wordsCache = {};
+  W.ayahWords = function (s, a) {
+    var key = s + ":" + a;
+    if (wordsCache[key]) return wordsCache[key];
+    var text = W.data.surahs[s - 1].ayahs[a - 1];
+    var ws = String(text).split(" ").filter(function (w) { return w && !MARK_RE.test(w); });
+    if (a === 1 && s !== 1) {
+      var b = W.ayahWords(1, 1);
+      if (ws.length > b.length && ws.slice(0, b.length).join(" ") === b.join(" ")) ws = ws.slice(b.length);
+    }
+    wordsCache[key] = ws;
+    return ws;
   };
 
   /* which mushaf page holds this ayah */
@@ -429,7 +459,11 @@
       W.applyTheme();
       W.applyFont();
 
-      return Promise.all([W.loadQuran(), W.loadFawaid(), W.loadPages().catch(function () { return null; })]);
+      return Promise.all([
+        W.loadQuran(), W.loadFawaid(),
+        W.loadPages().catch(function () { return null; }),
+        W.loadMushaf().catch(function () { return null; })
+      ]);
     }).then(function (res) {
       W.data = res[0];
       W.fawaid = res[1];

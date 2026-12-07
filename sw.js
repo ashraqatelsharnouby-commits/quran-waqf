@@ -1,5 +1,5 @@
 /* إهداء — service worker: كل الأصول محلية وتشتغل أوفلاين */
-const VERSION = "hadya-v1.4";
+const VERSION = "hadya-v1.5";
 
 const CORE = [
   "./",
@@ -15,6 +15,7 @@ const CORE = [
   "./manifest.webmanifest",
   "./data/quran.json",
   "./data/pages.json",
+  "./data/mushaf.json",
   "./data/fawaid.json",
   "./fonts/AmiriQuran.ttf",
   "./fonts/NotoNaskhArabic.ttf",

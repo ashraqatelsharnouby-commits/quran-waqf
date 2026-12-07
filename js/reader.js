@@ -39,8 +39,8 @@
   }
 
   function juzText(p) {
-    if (p.juz2 && p.juz2 !== p.juz) return "الجزء " + arNum(p.juz) + "–" + arNum(p.juz2);
-    return W.juzLabel(p.juz);
+    if (p.juz2 && p.juz2 !== p.juz) return "الجزء " + arNum(p.juz) + "-" + arNum(p.juz2);
+    return "الجزء " + arNum(p.juz);
   }
   function hizbText(p) {
     if (p.hizb2 && p.hizb2 !== p.hizb) return "الحزب " + arNum(p.hizb) + "–" + arNum(p.hizb2);
@@ -153,66 +153,106 @@
     });
   }
 
-  /* ---------- page mode ---------- */
+  /* ---------- page mode: 15 lines like the printed Madani mushaf ---------- */
+  var TOTAL_LINES = 15;
+
+  function pageAyahs(page) {
+    var out = [], s = page.s, a = page.a;
+    for (var i = 0; i < page.cnt; i++) {
+      out.push([s, a]);
+      a += 1;
+      if (a > W.surah(s).count) { s += 1; a = 1; }
+    }
+    return out;
+  }
+
+  function surahBand(num, small) {
+    var band = el("div", "surah-band" + (small ? " small" : ""));
+    band.appendChild(el("span", "band-orn", "۞"));
+    band.appendChild(el("span", "band-name", "سُورَةُ " + W.surah(num).name));
+    band.appendChild(el("span", "band-orn", "۞"));
+    return band;
+  }
+
+  function basmalaLine(small) {
+    return el("div", "basmala-line" + (small ? " small" : ""), basmalaText());
+  }
+
+  function buildRow(toks, ayahs, ptr) {
+    var row = el("div", "mline");
+    var endsSurah = false, special = false;
+    toks.forEach(function (t) {
+      if (t[0] === 0) {
+        var pair = ayahs[t[1]];
+        var words = W.ayahWords(pair[0], pair[1]);
+        var from = ptr[t[1]] || 0;
+        var to = Math.min(from + t[2], words.length);
+        for (var i = from; i < to; i++) row.appendChild(el("span", "w", words[i]));
+        ptr[t[1]] = to;
+      } else if (t[0] === 1) {
+        var pa = ayahs[t[1]];
+        var mark = el("span", "ayah-mark");
+        mark.appendChild(el("i", null, arNum(pa[1])));
+        row.appendChild(mark);
+        if (pa[1] === W.surah(pa[0]).count) endsSurah = true;
+      } else if (t[0] === 2) {
+        special = true;
+        row.appendChild(surahBand(t[1], false));
+      } else if (t[0] === 3) {
+        special = true;
+        row.appendChild(basmalaLine(false));
+      } else if (t[0] === 4) {
+        special = true;
+        var box = el("div", "band-combo");
+        box.appendChild(surahBand(t[1], true));
+        box.appendChild(basmalaLine(true));
+        row.appendChild(box);
+      }
+    });
+    if (endsSurah) row.className += " surah-last";
+    else if (special) row.className += " center-row";
+    return row;
+  }
+
   function renderPageMode(view, s, a) {
     var page = W.pageOf(s, a);
-    if (!page) return renderSurahMode(view, s, a);
+    if (!page || !W.mushaf) return renderSurahMode(view, s, a);
+    var lines = W.mushaf.pages[page.n - 1] || [];
+    var ayahs = pageAyahs(page);
 
-    /* bar */
-    var bar = el("div", "reader-bar");
+    /* header */
+    var bar = el("div", "reader-bar page-bar");
     backButton(bar);
     var titles = el("div", "titles");
-    titles.appendChild(el("div", "sname", "سورة " + W.surah(page.s).name));
-    titles.appendChild(el("div", "smeta", "وضع الصفحات • " + arNum(W.pages.length) + " صفحة"));
+    var first = W.surah(page.s);
+    var last = W.surah(ayahs[ayahs.length - 1][0]);
+    titles.appendChild(el("div", "sname",
+      last.n === first.n ? "سورة " + first.name : "سورة " + first.name + " إلى " + last.name));
+    titles.appendChild(el("div", "smeta",
+      "صفحة " + arNum(page.n) + " • " + juzText(page) + " • " + hizbText(page)));
     bar.appendChild(titles);
     fontButtons(bar);
     view.appendChild(bar);
 
-    /* page strip: page / juz / hizb */
-    var strip = el("div", "page-strip");
-    strip.appendChild(el("div", "pchip main", "صفحة " + arNum(page.n)));
-    strip.appendChild(el("div", "pchip", juzText(page)));
-    strip.appendChild(el("div", "pchip", hizbText(page)));
-    view.appendChild(strip);
+    /* the page */
+    var shell = el("div", "mushaf-page");
+    shell.id = "mushaf";
+    var block = el("div", "mushaf-block");
 
-    /* the mushaf page */
-    var wrap = el("div", "mushaf-wrap page-sheet");
-    var mushaf = el("div", "mushaf mushaf-page");
-    mushaf.id = "mushaf";
+    var used = [];
+    lines.forEach(function (toks, i) { if (toks && toks.length) used.push(i); });
+    var from = used.length ? used[0] : 0;
+    var to = used.length ? used[used.length - 1] : TOTAL_LINES - 1;
 
-    var gStart = W.globalIndex(page.s, page.a);
-    var gEnd = gStart + page.cnt - 1;
-    var cur = page.s, curA = page.a;
-    var surahsOnPage = [page.s];
-
-    for (var g = gStart; g <= gEnd; g++) {
-      if (curA > W.surah(cur).count) { cur += 1; curA = 1; }
-      if (curA === 1) {
-        if (surahsOnPage.indexOf(cur) === -1) surahsOnPage.push(cur);
-        mushaf.appendChild(surahHead(cur));
-        if (cur !== 1 && cur !== 9) {
-          mushaf.appendChild(el("div", "basmala page-basmala", basmalaText()));
-        }
-      }
-      var text = curA === 1 ? stripBasmala(cur, W.surah(cur).ayahs[0]) : W.surah(cur).ayahs[curA - 1];
-      mushaf.appendChild(ayahSpan(cur, curA, text));
-      curA += 1;
+    var rows = [];
+    var ptr = {};
+    for (var i = from; i <= to; i++) {
+      var row = buildRow(lines[i] || [], ayahs, ptr);
+      block.appendChild(row);
+      rows.push(row);
     }
-
-    if (surahsOnPage.length > 1) {
-      titles.firstChild.textContent = "سورة " + W.surah(page.s).name + " إلى " + W.surah(surahsOnPage[surahsOnPage.length - 1]).name;
-    }
-
-    wrap.appendChild(mushaf);
-    view.appendChild(wrap);
-
-    if (page.n === W.pages.length) {
-      var kBtn = el("button", "btn primary", "أتممت الختمة — دعاء الختمة");
-      kBtn.type = "button";
-      kBtn.style.marginTop = "16px";
-      kBtn.addEventListener("click", function () { W.go("#/khatma"); });
-      view.appendChild(kBtn);
-    }
+    shell.appendChild(block);
+    view.appendChild(shell);
 
     /* page navigation */
     var nav = el("div", "page-nav");
@@ -249,41 +289,100 @@
     nav.appendChild(next);
     view.appendChild(nav);
 
-    wireAyahSheet(mushaf);
+    if (page.n === W.pages.length) {
+      var kBtn = el("button", "btn primary", "أتممت الختمة — دعاء الختمة");
+      kBtn.type = "button";
+      kBtn.style.margin = "10px 0 0";
+      kBtn.addEventListener("click", function () { W.go("#/khatma"); });
+      view.appendChild(kBtn);
+    }
+
+    wireAyahSheet(shell);
+    layoutPage(shell, block, rows, page);
+    /* the Arabic font arrives late on first load: fit again once it is in */
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        if (document.body.contains(shell)) layoutPage(shell, block, rows, page);
+      });
+    }
 
     /* swipe: finger to the left = next page, to the right = previous */
     var tx = 0, ty = 0, tracking = false;
     function onTouchStart(e) {
       if (e.touches.length !== 1) { tracking = false; return; }
-      tracking = true;
-      tx = e.touches[0].clientX;
-      ty = e.touches[0].clientY;
+      tracking = true; tx = e.touches[0].clientX; ty = e.touches[0].clientY;
     }
     function onTouchEnd(e) {
       if (!tracking) return;
       tracking = false;
       var t = e.changedTouches && e.changedTouches[0];
       if (!t) return;
-      var dx = t.clientX - tx;
-      var dy = t.clientY - ty;
+      var dx = t.clientX - tx, dy = t.clientY - ty;
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
       if (dx < 0) { if (page.n < W.pages.length) goPage(page.n + 1); }
-      else { if (page.n > 1) goPage(page.n - 1); }
+      else if (page.n > 1) goPage(page.n - 1);
     }
     function onKey(e) {
       if (e.key === "ArrowLeft") { if (page.n < W.pages.length) goPage(page.n + 1); }
       else if (e.key === "ArrowRight") { if (page.n > 1) goPage(page.n - 1); }
     }
-    wrap.addEventListener("touchstart", onTouchStart, { passive: true });
-    wrap.addEventListener("touchend", onTouchEnd, { passive: true });
+    var relayout = function () { layoutPage(shell, block, rows, page); };
+    shell.addEventListener("touchstart", onTouchStart, { passive: true });
+    shell.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", relayout);
+    window.addEventListener("orientationchange", relayout);
     W._cleanup = function () {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", relayout);
+      window.removeEventListener("orientationchange", relayout);
       W.saveState();
     };
 
     W.state.pos = { p: page.n, s: page.s, a: page.a };
     W.saveState();
+  }
+
+  /* size the page to the screen and find the largest font that fits the 15 rows */
+  function layoutPage(shell, block, rows, page) {
+    if (!rows.length) return;
+    var tabbar = document.getElementById("tabbar");
+    var tabH = tabbar && !tabbar.hidden ? tabbar.offsetHeight : 0;
+    var nav = shell.nextElementSibling;
+    var navH = nav ? nav.offsetHeight + 8 : 0;
+    var top = shell.getBoundingClientRect().top;
+    var h = Math.max(200, window.innerHeight - top - tabH - navH - 10);
+    shell.style.height = h + "px";
+    var cs = getComputedStyle(shell);
+    var padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
+    var rowH = Math.max(20, (h - padY) / TOTAL_LINES);
+    shell.style.setProperty("--row-h", rowH + "px");
+
+    var avail = block.clientWidth;
+    var lo = 8, hi = 44, best = 8;
+    for (var it = 0; it < 12; it++) {
+      var mid = (lo + hi) / 2;
+      shell.style.setProperty("--fit", mid + "px");
+      var ok = true;
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].scrollWidth > avail || rows[i].scrollHeight > rowH + 1) { ok = false; break; }
+      }
+      if (ok) { best = mid; lo = mid; } else { hi = mid; }
+    }
+    var zoom = Math.max(0.7, Math.min(1.5, (W.state.fontSize || 27) / 27));
+    shell.style.setProperty("--fit", best + "px");
+    shell.style.setProperty("--zoom", zoom);
+
+    /* a short last line of the page is centred in the print, not stretched */
+    var lastRow = rows[rows.length - 1];
+    lastRow.classList.remove("center-row");
+    if (!lastRow.classList.contains("surah-last")) {
+      var kids = lastRow.children, w = 0;
+      for (var k = 0; k < kids.length; k++) w += kids[k].getBoundingClientRect().width;
+      var gap = parseFloat(getComputedStyle(lastRow).columnGap) || 0;
+      w += gap * Math.max(0, kids.length - 1);
+      if (kids.length && w < avail * 0.62) lastRow.classList.add("center-row");
+    }
   }
 
   function goPage(n) {
