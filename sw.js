@@ -1,5 +1,5 @@
 /* إهداء — service worker: كل الأصول محلية وتشتغل أوفلاين */
-const VERSION = "hadya-v1.5";
+const VERSION = "hadya-v1.7";
 
 const CORE = [
   "./",

@@ -239,18 +239,28 @@
     shell.id = "mushaf";
     var block = el("div", "mushaf-block");
 
-    var used = [];
-    lines.forEach(function (toks, i) { if (toks && toks.length) used.push(i); });
-    var from = used.length ? used[0] : 0;
-    var to = used.length ? used[used.length - 1] : TOTAL_LINES - 1;
-
+    /* all 15 rows are drawn, so every line keeps its place on the page */
     var rows = [];
     var ptr = {};
-    for (var i = from; i <= to; i++) {
+    for (var i = 0; i < TOTAL_LINES; i++) {
       var row = buildRow(lines[i] || [], ayahs, ptr);
       block.appendChild(row);
       rows.push(row);
     }
+    /* pages 1 and 2 start part-way down the printed page: the illuminated
+       header fills the leading lines there, so keep the block near the middle
+       of the page instead of dropping it to the bottom */
+    var lead = 0, trail = 0, k;
+    for (k = 0; k < rows.length && !rows[k].children.length; k++) lead++;
+    for (k = rows.length - 1; k >= 0 && !rows[k].children.length; k--) trail++;
+    if (lead > 0 && trail === 0) {
+      var blanks = rows.filter(function (r) { return !r.children.length; });
+      var full = rows.filter(function (r) { return r.children.length; });
+      var top = Math.floor(blanks.length / 2);
+      rows = blanks.slice(0, top).concat(full, blanks.slice(top));
+      rows.forEach(function (r) { block.appendChild(r); });
+    }
+
     shell.appendChild(block);
     view.appendChild(shell);
 
@@ -374,7 +384,9 @@
     shell.style.setProperty("--zoom", zoom);
 
     /* a short last line of the page is centred in the print, not stretched */
-    var lastRow = rows[rows.length - 1];
+    var filledRows = rows.filter(function (r) { return r.children.length; });
+    var lastRow = filledRows.length ? filledRows[filledRows.length - 1] : null;
+    if (!lastRow) return;
     lastRow.classList.remove("center-row");
     if (!lastRow.classList.contains("surah-last")) {
       var kids = lastRow.children, w = 0;
