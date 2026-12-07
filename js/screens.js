@@ -1,4 +1,4 @@
-/* وقف — شاشة الأونبوردينج والرئيسية */
+/* إهداء — شاشة الأونبوردينج والرئيسية */
 (function () {
   "use strict";
   var W = window.WAQF;
@@ -11,10 +11,10 @@
     view.innerHTML = "";
     var wrap = el("div", "onboarding");
 
-    var halo = el("div", "halo", "وقف");
+    var halo = el("div", "halo", "إهداء");
     wrap.appendChild(halo);
 
-    var h1 = el("h1", null, "اجعل قراءتك وقفاً وإهداءً للثواب");
+    var h1 = el("h1", null, "اجعل قراءتك إهداءً للثواب");
     wrap.appendChild(h1);
     wrap.appendChild(el("p", "lead", "اختر نيتك مرة واحدة، وكل آية تقرأها هنا تكون صدقة جارية بإذن الله."));
 
@@ -86,8 +86,8 @@
 
     var brand = el("div", "brand");
     brand.innerHTML =
-      '<div class="brand-mark">وقف</div>' +
-      '<div><div class="brand-name">وقف</div><div class="brand-sub">مصحف وإهداء ثواب</div></div>';
+      '<div class="brand-mark">إهداء</div>' +
+      '<div><div class="brand-name">إهداء</div><div class="brand-sub">صدقة جارية</div></div>';
     view.appendChild(brand);
 
     /* intention card */
@@ -106,14 +106,19 @@
 
     /* continue */
     var pos = W.state.pos || { s: 1, a: 1 };
+    if (!W.data.surahs[pos.s - 1]) pos = { s: 1, a: 1 };
     var surah = W.surah(pos.s);
+    var subLine = "سورة " + surah.name + " • آية " + arNum(pos.a) + " • " + W.juzLabel(W.juzOf(pos.s, pos.a));
+    if (W.pages && W.state.readMode !== "surah") {
+      var pg = W.pageOf(pos.s, pos.a);
+      if (pg) subLine = "سورة " + surah.name + " • صفحة " + arNum(pg.n) + " • " + W.juzLabel(pg.juz);
+    }
     var cont = el("button", "btn primary big");
     cont.type = "button";
     cont.style.marginTop = "12px";
     cont.innerHTML =
       '<span>تابع القراءة من حيث توقفت</span>' +
-      '<span class="sub">سورة ' + W.esc(surah.name) + " • آية " + arNum(pos.a) +
-      " • " + W.esc(W.juzLabel(W.juzOf(pos.s, pos.a))) + "</span>";
+      '<span class="sub">' + W.esc(subLine) + "</span>";
     cont.addEventListener("click", function () { W.go("#/read/" + pos.s + "/" + pos.a); });
     view.appendChild(cont);
 

@@ -1,10 +1,10 @@
-/* وقف — شاشة «أنشئ وقفاً» والإعدادات */
+/* إهداء — شاشة «أهدِ ثواباً» والإعدادات */
 (function () {
   "use strict";
   var W = window.WAQF;
   var $ = W.$, el = W.el, arNum = W.arNum;
 
-  W.PHRASES = ["وقفٌ عن روح", "صدقة جارية عن", "إهداء ثواب القراءة إلى"];
+  W.PHRASES = ["صدقة جارية عن روح", "إهداء ثواب عن", "صدقة جارية عن"];
 
   W.SUGGESTED = [
     { s: 2, a: 255, label: "آية الكرسي" },
@@ -17,17 +17,19 @@
     { s: 46, a: 15, label: "شكر النعمة" }
   ];
 
-  /* ================= waqf ================= */
+  /* ================= أهدِ ثواباً ================= */
   W.screenWaqf = function () {
     W.renderTabs("waqf");
     var view = $("#view");
     view.innerHTML = "";
 
-    view.appendChild(el("h1", null, "أنشئ وقفاً"));
+    view.appendChild(el("h1", null, "أهدِ ثواباً"));
     view.appendChild(el("p", "muted small", "اكتب الاسم، اختار آية، والتطبيق يجهّز بطاقة جاهزة للمشاركة على واتساب."));
 
     var card = el("div", "card");
     var st = W.state.waqf || { name: "", phrase: W.PHRASES[0], surah: 2, ayah: 255 };
+    /* a phrase saved by an older version falls back to the current wording */
+    if (W.PHRASES.indexOf(st.phrase) === -1) st.phrase = W.PHRASES[0];
 
     /* phrase */
     var f1 = el("div", "field");
@@ -282,6 +284,30 @@
       seg.appendChild(b);
     });
     app.appendChild(seg);
+
+    /* reading mode */
+    var modeRow = el("div", "setting-row");
+    var modeL = el("div");
+    modeL.appendChild(el("div", "label", "طريقة العرض في القراءة"));
+    modeL.appendChild(el("div", "hint", "صفحة واحدة زي المصحف، أو سورة كاملة ورا بعضها"));
+    modeRow.appendChild(modeL);
+    app.appendChild(modeRow);
+
+    var mseg = el("div", "segmented");
+    [{ k: "page", t: "صفحة" }, { k: "surah", t: "سورة كاملة" }].forEach(function (o) {
+      var b = el("button", null, o.t);
+      b.type = "button";
+      b.setAttribute("aria-selected", (W.state.readMode || "page") === o.k ? "true" : "false");
+      b.addEventListener("click", function () {
+        W.state.readMode = o.k;
+        W.saveState();
+        W.$$("button", mseg).forEach(function (x) { x.setAttribute("aria-selected", "false"); });
+        b.setAttribute("aria-selected", "true");
+        W.toast(o.k === "page" ? "العرض بالصفحات" : "العرض بسورة كاملة");
+      });
+      mseg.appendChild(b);
+    });
+    app.appendChild(mseg);
 
     var sizeRow = el("div", "setting-row");
     var sizeLbl = el("div");

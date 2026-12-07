@@ -1,4 +1,4 @@
-/* وقف — توليد بطاقة الصورة (canvas) والمشاركة */
+/* إهداء — توليد بطاقة الصورة (canvas) والمشاركة */
 (function () {
   "use strict";
   var W = window.WAQF;
@@ -162,7 +162,7 @@
 
     ctx.fillStyle = "rgba(42,38,32,0.4)";
     ctx.font = "500 22px NotoNaskhArabic, serif";
-    ctx.fillText("وقف • مصحف وإهداء ثواب", CW / 2, CH - 100);
+    ctx.fillText("إهداء • صدقة جارية", CW / 2, CH - 100);
 
     return canvas;
   };
@@ -179,7 +179,7 @@
   W.cardForAyah = function (s, a) {
     var surah = W.surah(s);
     var intention = W.state.intentions[W.state.activeIntention || 0];
-    var kicker = intention ? "وقفٌ وإهداء ثواب" : "وقف";
+    var kicker = intention ? "إهداء ثواب" : "صدقة جارية";
     return fontsReady().then(function () {
       return W.buildCard({
         kicker: kicker,
@@ -195,7 +195,7 @@
     var surah = W.surah(opts.surah);
     return fontsReady().then(function () {
       return W.buildCard({
-        kicker: "وقف",
+        kicker: "صدقة جارية",
         title: opts.phrase + " " + opts.name,
         ayahText: surah.ayahs[opts.ayah - 1],
         ref: "سورة " + surah.name + " • الآية " + arNum(opts.ayah),
@@ -218,7 +218,7 @@
       canvas.toBlob(function (blob) {
         if (!blob) return resolve(false);
         var file;
-        try { file = new File([blob], "waqf.png", { type: "image/png" }); } catch (e) { file = null; }
+        try { file = new File([blob], "hadya.png", { type: "image/png" }); } catch (e) { file = null; }
         if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
           navigator.share({ files: [file], text: text }).then(function () { resolve(true); })
             .catch(function () { resolve(false); });
@@ -226,7 +226,7 @@
           var url = URL.createObjectURL(blob);
           var a = document.createElement("a");
           a.href = url;
-          a.download = "waqf.png";
+          a.download = "hadya.png";
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -258,8 +258,8 @@
       var text = "﴿ " + surah.ayahs[a - 1] + " ﴾\n" +
         "سورة " + surah.name + " • الآية " + arNum(a) + "\n" +
         (W.state.intentions[W.state.activeIntention || 0]
-          ? "وقفٌ وإهداء ثواب — " + W.state.intentions[W.state.activeIntention || 0].label
-          : "وقفٌ وإهداء ثواب");
+          ? "إهداء ثواب — " + W.state.intentions[W.state.activeIntention || 0].label
+          : "صدقة جارية");
 
       var row = el("div", "btn-row");
       row.style.marginTop = "14px";

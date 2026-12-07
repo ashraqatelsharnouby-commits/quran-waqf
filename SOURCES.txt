@@ -1,4 +1,4 @@
-مصادر المحتوى في تطبيق «وقف»
+مصادر المحتوى في تطبيق «إهداء»
 ================================
 
 1) نص القرآن الكريم — Tanzil Project
@@ -62,3 +62,11 @@
      - https://api.alquran.cloud/v1/quran/quran-uthmani
      - https://api.quran.com/api/v4/chapters
    حدود الأجزاء من: https://api.alquran.cloud/v1/meta
+
+7) تقسيم الصفحات (٦٠٤ صفحة)
+   المصدر: بيانات Quran.com API v4 — api.quran.com/api/v4/verses/by_chapter (الحقول page_number, juz_number, hizb_number)
+           و api.alquran.cloud/v1/meta (pages, juzs, hizbQuarters)
+   تاريخ التحقق: 2026-12-07
+   التحقق: الـ٦٢٣٦ آية كلها موجودة مرة واحدة بالظبط في ٦٠٤ صفحة بلا فراغ ولا تكرار،
+           وصفر اختلاف مع quran.com في رقم الصفحة والجزء والحزب لكل آية.
+   الملف: data/pages.json

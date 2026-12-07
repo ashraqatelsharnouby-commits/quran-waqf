@@ -1,4 +1,4 @@
-/* وقف — النواة: الحالة، التخزين، التوجيه، الهيكل */
+/* إهداء — النواة: الحالة، التخزين، التوجيه، الهيكل */
 (function () {
   "use strict";
 
@@ -16,6 +16,14 @@
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  };
+  /* "٣٠٥" or "305" -> 305 */
+  W.parseDigits = function (v) {
+    var map = "٠١٢٣٤٥٦٧٨٩";
+    var str = String(v == null ? "" : v)
+      .replace(/[٠-٩]/g, function (d) { return String(map.indexOf(d)); })
+      .replace(/[^0-9]/g, "");
+    return str ? parseInt(str, 10) : NaN;
   };
   W.esc = function (s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -108,13 +116,14 @@
     intentions: [],
     activeIntention: 0,
     pos: null,
+    readMode: "page",
     bookmarks: [],
     theme: "light",
     fontSize: 27,
     reminder: { enabled: false, time: "20:00", last: "" },
     tasbih: { count: 0, phrase: 0, target: 33 },
     khatmaCount: 0,
-    waqf: { name: "", phrase: "وقفٌ عن روح", surah: 2, ayah: 255 }
+    waqf: { name: "", phrase: "صدقة جارية عن روح", surah: 2, ayah: 255 }
   };
 
   W.state = null;
@@ -157,6 +166,25 @@
       .then(function (t) { W.tafsir = t; return t; });
   };
 
+  /* ---------------- pages (604) ---------------- */
+  W.pages = null;
+  W._pageIdx = null;
+  function setPages(d) {
+    W.pages = d.pages;
+    W._pageIdx = null; /* built lazily, once the Quran data is in memory */
+    return W.pages;
+  }
+  W.loadPages = function () {
+    if (W.pages) return Promise.resolve(W.pages);
+    if (window.__PAGES__) return Promise.resolve(setPages(window.__PAGES__));
+    return fetch("data/pages.json", { cache: "force-cache" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("pages-data " + r.status);
+        return r.json();
+      })
+      .then(setPages);
+  };
+
   /* ---------------- indexes ---------------- */
   W.surah = function (n) { return W.data.surahs[n - 1]; };
 
@@ -165,6 +193,22 @@
     for (var i = 0; i < s - 1; i++) off += W.data.surahs[i].count;
     return off + a - 1;
   };
+
+  /* which mushaf page holds this ayah */
+  W.pageOf = function (s, a) {
+    if (!W.pages) return null;
+    if (!W._pageIdx) {
+      W._pageIdx = W.pages.map(function (p) { return W.globalIndex(p.s, p.a); });
+    }
+    var g = W.globalIndex(s, a);
+    var lo = 0, hi = W._pageIdx.length - 1, ans = 0;
+    while (lo <= hi) {
+      var m = (lo + hi) >> 1;
+      if (W._pageIdx[m] <= g) { ans = m; lo = m + 1; } else { hi = m - 1; }
+    }
+    return W.pages[ans];
+  };
+  W.pageAt = function (n) { return (W.pages && W.pages[n - 1]) || null; };
 
   W.juzOf = function (s, a) {
     var idx = 1;
@@ -260,7 +304,7 @@
   W.TABS = [
     { key: "home", label: "الرئيسية", href: "#/home", icon: "home" },
     { key: "read", label: "القراءة", href: "#/read", icon: "book" },
-    { key: "waqf", label: "أنشئ وقفاً", href: "#/waqf", icon: "gift" },
+    { key: "waqf", label: "أهدِ ثواباً", href: "#/hadya", icon: "gift" },
     { key: "settings", label: "الإعدادات", href: "#/settings", icon: "gear" }
   ];
 
@@ -314,7 +358,7 @@
     if (route === "onboarding") return W.screenOnboarding();
     if (route === "home") return W.screenHome();
     if (route === "read") return W.screenRead(parseInt(parts[1], 10), parseInt(parts[2], 10));
-    if (route === "waqf") return W.screenWaqf();
+    if (route === "waqf" || route === "hadya") return W.screenWaqf();
     if (route === "settings") return W.screenSettings();
     if (route === "tasbih") return W.screenTasbih();
     if (route === "fawaid") return parts[1] ? W.screenFawaidSection(parts[1]) : W.screenFawaidHub();
@@ -370,6 +414,7 @@
       W.state = Object.assign({}, W.DEFAULT_STATE, saved || {});
       if (!W.state.reminder) W.state.reminder = Object.assign({}, W.DEFAULT_STATE.reminder);
       if (!W.state.waqf) W.state.waqf = Object.assign({}, W.DEFAULT_STATE.waqf);
+      if (W.state.readMode !== "surah") W.state.readMode = "page";
 
       var params = new URLSearchParams(location.search);
       if (params.get("demo") === "1" && !W.state.onboarded) {
@@ -378,13 +423,13 @@
         W.state.activeIntention = 0;
         W.state.pos = { s: 2, a: 255 };
         W.state.bookmarks = [{ s: 36, a: 1, ts: Date.now() }];
-        W.state.waqf = { name: "والديّ", phrase: "وقفٌ عن روح", surah: 2, ayah: 255 };
+        W.state.waqf = { name: "والديّ", phrase: "صدقة جارية عن روح", surah: 2, ayah: 255 };
       }
       if (params.get("theme")) W.state.theme = params.get("theme");
       W.applyTheme();
       W.applyFont();
 
-      return Promise.all([W.loadQuran(), W.loadFawaid()]);
+      return Promise.all([W.loadQuran(), W.loadFawaid(), W.loadPages().catch(function () { return null; })]);
     }).then(function (res) {
       W.data = res[0];
       W.fawaid = res[1];

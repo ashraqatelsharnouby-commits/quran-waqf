@@ -1,4 +1,4 @@
-/* وقف — المسبحة، الفوائد، دعاء الختمة */
+/* إهداء — المسبحة، الفوائد، دعاء الختمة */
 (function () {
   "use strict";
   var W = window.WAQF;
@@ -10,6 +10,8 @@
     var view = $("#view");
     view.innerHTML = "";
     var st = W.state.tasbih || (W.state.tasbih = { count: 0, phrase: 0, target: 33 });
+    if (st.target == null) st.target = 33;
+    if (!st.count) st.count = 0;
 
     view.appendChild(el("h1", null, "المسبحة"));
     view.appendChild(el("p", "muted small", "اضغطي على الدائرة لكل تسبيحة. العدد بيتحفظ على جهازك."));
@@ -51,7 +53,7 @@
 
     function renderProg() {
       if (st.target) {
-        prog.textContent = "الهدف: " + arNum(st.target) + " — باقي " + arNum(Math.max(0, st.target - st.count));
+        prog.textContent = "الهدف: " + arNum(st.target) + " • باقي " + arNum(Math.max(0, st.target - st.count));
       } else {
         prog.textContent = "بلا عدد محدد";
       }
@@ -74,21 +76,72 @@
       renderProg();
     });
 
+    /* ---- target: presets + any custom number ---- */
+    var PRESET_TARGETS = [{ v: 33, t: "٣٣" }, { v: 100, t: "١٠٠" }, { v: 1000, t: "١٠٠٠" }, { v: 0, t: "بلا حد" }];
     var tg = el("div", "chips center-chips");
-    [{ v: 33, t: "٣٣" }, { v: 100, t: "١٠٠" }, { v: 1000, t: "١٠٠٠" }, { v: 0, t: "بلا حد" }].forEach(function (o) {
-      var b = el("button", "chip mini", o.t);
-      b.type = "button";
-      b.setAttribute("aria-pressed", st.target === o.v ? "true" : "false");
-      b.addEventListener("click", function () {
-        st.target = o.v;
-        W.saveState();
-        W.$$(".chip", tg).forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
-        b.setAttribute("aria-pressed", "true");
-        renderProg();
-      });
-      tg.appendChild(b);
-    });
     view.appendChild(tg);
+
+    var customRow = el("div", "btn-row");
+    customRow.style.marginTop = "10px";
+    var num = el("input");
+    num.type = "text";
+    num.inputMode = "numeric";
+    num.autocomplete = "off";
+    num.placeholder = "هدف مخصص (مثال: ٧٠ أو ٣١٣)";
+    num.style.flex = "1 1 140px";
+    num.style.width = "auto";
+    num.style.minWidth = "0";
+    num.setAttribute("aria-label", "هدف مخصص للعدّاد");
+    var setBtn = el("button", "btn ghost", "تعيين");
+    setBtn.type = "button";
+    setBtn.style.flex = "0 0 auto";
+    setBtn.style.width = "auto";
+    setBtn.style.paddingInline = "22px";
+    customRow.appendChild(num);
+    customRow.appendChild(setBtn);
+    view.appendChild(customRow);
+
+    function isCustomTarget() {
+      if (!st.target) return false;
+      return !PRESET_TARGETS.some(function (o) { return o.v === st.target; });
+    }
+    function renderTargets() {
+      tg.innerHTML = "";
+      PRESET_TARGETS.forEach(function (o) {
+        var b = el("button", "chip mini", o.t);
+        b.type = "button";
+        b.setAttribute("aria-pressed", st.target === o.v ? "true" : "false");
+        b.addEventListener("click", function () {
+          st.target = o.v;
+          num.value = "";
+          W.saveState();
+          renderTargets();
+          renderProg();
+        });
+        tg.appendChild(b);
+      });
+      if (isCustomTarget()) {
+        var c = el("button", "chip mini", "مخصص: " + arNum(st.target));
+        c.type = "button";
+        c.setAttribute("aria-pressed", "true");
+        c.addEventListener("click", function () { num.focus(); num.select(); });
+        tg.appendChild(c);
+        num.value = arNum(st.target);
+      }
+    }
+    function applyCustom() {
+      var v = W.parseDigits(num.value);
+      if (!v || v < 1) { W.toast("اكتبي عدد صحيح أكبر من صفر"); num.focus(); return; }
+      if (v > 100000) { W.toast("أقصى هدف ١٠٠٠٠٠"); return; }
+      st.target = v;
+      W.saveState();
+      renderTargets();
+      renderProg();
+      W.toast("الهدف: " + arNum(v));
+    }
+    setBtn.addEventListener("click", applyCustom);
+    num.addEventListener("keydown", function (e) { if (e.key === "Enter") applyCustom(); });
+    renderTargets();
 
     var reset = el("button", "btn ghost", "تصفير العدّاد");
     reset.type = "button";
